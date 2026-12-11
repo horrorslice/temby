@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emby for Tesla</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- hls.js: lets the browser play Emby's converted-audio stream -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <section id="login" class="screen" hidden>
+    <form id="login-form" class="login-box">
+      <h1>Emby</h1>
+      <label>Server address
+        <input name="server" type="url" placeholder="https://emby.yourdomain.com" required>
+      </label>
+      <label>Username
+        <input name="user" autocomplete="username" required>
+      </label>
+      <label>Password
+        <input name="pass" type="password" autocomplete="current-password">
+      </label>
+      <button type="submit" class="btn btn-primary">Sign in</button>
+      <p id="login-error" class="error"></p>
+    </form>
+  </section>
+
+  <!-- LIBRARY SCREEN -->
+  <section id="library" class="screen" hidden>
+    <header class="topbar">
+      <nav class="tabs">
+        <button class="tab active" data-tab="home">Home</button>
+        <button class="tab" data-tab="movies">Movies</button>
+        <button class="tab" data-tab="tv">TV</button>
+      </nav>
+      <button id="back-btn" class="btn" hidden>&larr; Back</button>
+      <button id="logout-btn" class="btn btn-quiet">Sign out</button>
+    </header>
+    <main id="content"></main>
+  </section>
+
+  <!-- PLAYER SCREEN -->
+  <section id="player" class="screen" hidden>
+    <video id="video" controls playsinline></video>
+    <div class="player-bar">
+      <button id="close-player" class="btn">&larr; Back</button>
+      <span id="player-title"></span>
+      <button id="skip-back" class="btn">&minus;10s</button>
+      <button id="skip-fwd" class="btn">+30s</button>
+      <span id="play-mode" class="badge"></span>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

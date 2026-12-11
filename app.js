@@ -1,0 +1,292 @@
+/* Emby for Tesla — a small, touch-friendly Emby player.
+ *
+ * Playback rule (the "no sound" fix):
+ *   1. If the file's audio is browser-friendly (AAC, MP3, Opus...), play the raw
+ *      file straight from Emby. Zero server work (same as Tsukimi).
+ *   2. Otherwise (AC3, EAC3, DTS, TrueHD...), ask Emby to copy the video untouched
+ *      and convert only the audio to stereo AAC. Light server work.
+ *   3. If the raw file fails to play anyway, fall back to rule 2 automatically.
+ */
+
+// ---------- Settings you can tweak ----------
+const OK_AUDIO = ['aac', 'mp3', 'opus', 'vorbis', 'flac'];      // Tesla browser can play these
+const OK_VIDEO = ['h264', 'vp8', 'vp9', 'av1'];                 // ...and these
+const OK_CONTAINERS = ['mp4', 'm4v', 'mov', 'webm', 'mkv'];      // raw-file containers to try
+const APP = { name: 'Emby for Tesla', version: '1.0', device: 'Tesla' };
+
+// ---------- Saved login ----------
+const store = {
+  get: () => JSON.parse(localStorage.getItem('emby') || 'null'),
+  set: (v) => localStorage.setItem('emby', JSON.stringify(v)),
+  clear: () => localStorage.removeItem('emby'),
+};
+function deviceId() {
+  let id = localStorage.getItem('emby-device');
+  if (!id) { id = 'tesla-' + Math.random().toString(36).slice(2, 12); localStorage.setItem('emby-device', id); }
+  return id;
+}
+let session = store.get();   // { server, token, userId }
+
+// ---------- Talking to Emby ----------
+function authHeader() {
+  return `Emby Client="${APP.name}", Device="${APP.device}", DeviceId="${deviceId()}", Version="${APP.version}"`;
+}
+async function api(path, options = {}) {
+  const headers = { 'X-Emby-Authorization': authHeader(), 'Content-Type': 'application/json' };
+  if (session?.token) headers['X-Emby-Token'] = session.token;
+  const res = await fetch(session.server + path, { ...options, headers });
+  if (res.status === 401) { logout(); throw new Error('Signed out'); }
+  if (!res.ok) throw new Error(`Emby error ${res.status}`);
+  return res.status === 204 ? null : res.json().catch(() => null);
+}
+function imageUrl(item, type = 'Primary', height = 400) {
+  const id = type === 'Thumb' && item.ParentThumbItemId ? item.ParentThumbItemId
+           : type === 'Primary' && !item.ImageTags?.Primary && item.SeriesId ? item.SeriesId
+           : item.Id;
+  return `${session.server}/Items/${id}/Images/${type}?maxHeight=${height}&quality=85`;
+}
+
+// ---------- Screens ----------
+const $ = (sel) => document.querySelector(sel);
+function show(id) { document.querySelectorAll('.screen').forEach((s) => (s.hidden = s.id !== id)); }
+
+// ---------- Login ----------
+$('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const server = f.server.value.trim().replace(/\/+$/, '');
+  $('#login-error').textContent = '';
+  try {
+    session = { server };
+    const r = await api('/Users/AuthenticateByName', {
+      method: 'POST',
+      body: JSON.stringify({ Username: f.user.value, Pw: f.pass.value }),
+    });
+    session = { server, token: r.AccessToken, userId: r.User.Id };
+    store.set(session);
+    startLibrary();
+  } catch (err) {
+    session = null;
+    $('#login-error').textContent = 'Could not sign in. Check the address, username and password.';
+  }
+});
+function logout() { store.clear(); session = null; show('login'); }
+$('#logout-btn').addEventListener('click', logout);
+
+// ---------- Library ----------
+const FIELDS = 'Fields=PrimaryImageAspectRatio,ProductionYear,UserData,SeriesInfo&EnableImageTypes=Primary,Thumb,Backdrop';
+let navStack = [];   // for the Back button inside the library
+
+function tile(item, wide = false) {
+  const el = document.createElement('div');
+  el.className = 'tile' + (wide ? ' wide' : '');
+  const img = wide ? imageUrl(item, item.ImageTags?.Thumb || item.ParentThumbItemId ? 'Thumb' : 'Primary') : imageUrl(item);
+  const pct = item.UserData?.PlayedPercentage;
+  const sub = item.Type === 'Episode'
+    ? `${item.SeriesName || ''} · S${item.ParentIndexNumber ?? '?'}E${item.IndexNumber ?? '?'}`
+    : item.ProductionYear || '';
+  el.innerHTML = `
+    <div class="img" style="background-image:url('${img}')">
+      ${pct ? `<div class="progress" style="width:${pct}%"></div>` : ''}
+    </div>
+    <div class="name"></div><div class="sub"></div>`;
+  el.querySelector('.name').textContent = item.Name;
+  el.querySelector('.sub').textContent = sub;
+  el.addEventListener('click', () => openItem(item));
+  return el;
+}
+function section(title, items, { wide = false, grid = false } = {}) {
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<h2 class="row-title"></h2><div class="${grid ? 'grid' : 'row'}"></div>`;
+  wrap.querySelector('h2').textContent = title;
+  const list = wrap.querySelector('div');
+  if (!items.length) list.innerHTML = '<div class="empty">Nothing here yet.</div>';
+  items.forEach((it) => list.appendChild(tile(it, wide)));
+  return wrap;
+}
+async function render(builder, push = true) {
+  if (push) navStack.push(builder);
+  $('#back-btn').hidden = navStack.length < 2;
+  const c = $('#content');
+  c.innerHTML = '<div class="loading">Loading…</div>';
+  try {
+    const parts = await builder();
+    c.innerHTML = '';
+    parts.forEach((p) => c.appendChild(p));
+  } catch (err) {
+    c.innerHTML = `<div class="empty">Couldn't load: ${err.message}</div>`;
+  }
+  window.scrollTo(0, 0);
+}
+$('#back-btn').addEventListener('click', () => { navStack.pop(); render(navStack[navStack.length - 1], false); });
+
+const pages = {
+  home: async () => {
+    const u = session.userId;
+    const [resume, nextUp, latest] = await Promise.all([
+      api(`/Users/${u}/Items/Resume?Limit=20&MediaTypes=Video&${FIELDS}`),
+      api(`/Shows/NextUp?UserId=${u}&Limit=20&${FIELDS}`),
+      api(`/Users/${u}/Items/Latest?Limit=20&IncludeItemTypes=Movie,Episode&${FIELDS}`),
+    ]);
+    return [
+      section('Continue watching', resume.Items, { wide: true }),
+      section('Next up', nextUp.Items, { wide: true }),
+      section('Recently added', latest),
+    ];
+  },
+  movies: async () => {
+    const r = await api(`/Users/${session.userId}/Items?IncludeItemTypes=Movie&Recursive=true&SortBy=SortName&${FIELDS}`);
+    return [section('Movies', r.Items, { grid: true })];
+  },
+  tv: async () => {
+    const r = await api(`/Users/${session.userId}/Items?IncludeItemTypes=Series&Recursive=true&SortBy=SortName&${FIELDS}`);
+    return [section('TV shows', r.Items, { grid: true })];
+  },
+};
+document.querySelectorAll('.tab').forEach((t) =>
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
+    navStack = [];
+    render(pages[t.dataset.tab]);
+  })
+);
+
+function openItem(item) {
+  if (item.Type === 'Series') {
+    render(async () => {
+      const seasons = await api(`/Shows/${item.Id}/Seasons?UserId=${session.userId}&${FIELDS}`);
+      return [section(item.Name, seasons.Items, { grid: true })];
+    });
+  } else if (item.Type === 'Season') {
+    render(async () => {
+      const eps = await api(`/Shows/${item.SeriesId}/Episodes?SeasonId=${item.Id}&UserId=${session.userId}&${FIELDS}`);
+      return [section(`${item.SeriesName} · ${item.Name}`, eps.Items, { wide: true, grid: true })];
+    });
+  } else {
+    play(item);
+  }
+}
+function startLibrary() { show('library'); navStack = []; render(pages.home); }
+
+// ---------- Player ----------
+const video = $('#video');
+let hls = null;
+let playing = null;   // { item, source, playSessionId, method }
+let progressTimer = null;
+
+function staticUrl(item, source, ps) {
+  return `${session.server}/Videos/${item.Id}/stream.${source.Container}?Static=true&MediaSourceId=${source.Id}` +
+         `&DeviceId=${deviceId()}&PlaySessionId=${ps}&api_key=${session.token}`;
+}
+function convertUrl(item, source, ps, audioIndex, copyAudio, videoCodec) {
+  const p = new URLSearchParams({
+    MediaSourceId: source.Id, DeviceId: deviceId(), PlaySessionId: ps, api_key: session.token,
+    VideoCodec: videoCodec, AudioCodec: 'aac', AudioStreamIndex: audioIndex,
+    MaxAudioChannels: '2', TranscodingMaxAudioChannels: '2', AudioBitrate: '192000',
+    AllowVideoStreamCopy: 'true', AllowAudioStreamCopy: copyAudio ? 'true' : 'false',
+    SegmentContainer: 'ts', BreakOnNonKeyFrames: 'true',
+  });
+  return `${session.server}/Videos/${item.Id}/master.m3u8?${p}`;
+}
+
+// Decide how to play this file. Returns { url, method, label }
+function choosePlayback(item, source, ps) {
+  const streams = source.MediaStreams || [];
+  const vStream = streams.find((s) => s.Type === 'Video');
+  const audios = streams.filter((s) => s.Type === 'Audio');
+  const defAudio = audios.find((s) => s.Index === source.DefaultAudioStreamIndex) || audios.find((s) => s.IsDefault) || audios[0];
+  const vCodec = (vStream?.Codec || '').toLowerCase();
+  const videoOk = !vStream || OK_VIDEO.includes(vCodec);
+  const audioOk = !defAudio || OK_AUDIO.includes((defAudio.Codec || '').toLowerCase());
+  const containerOk = OK_CONTAINERS.includes((source.Container || '').toLowerCase());
+
+  if (videoOk && audioOk && containerOk) {
+    return { url: staticUrl(item, source, ps), method: 'DirectPlay', label: 'Original file' };
+  }
+  const vOut = videoOk ? vCodec : 'h264';
+  const label = videoOk
+    ? `Original video · audio ${defAudio?.Codec?.toUpperCase()} → AAC`
+    : `Converting video (${vCodec}) — heavy on server`;
+  return {
+    url: convertUrl(item, source, ps, defAudio?.Index ?? 1, audioOk, vOut),
+    method: videoOk ? 'DirectStream' : 'Transcode',
+    label,
+  };
+}
+
+async function play(item) {
+  show('player');
+  $('#player-title').textContent = item.SeriesName ? `${item.SeriesName} · ${item.Name}` : item.Name;
+  $('#play-mode').textContent = 'Loading…';
+
+  const info = await api(`/Items/${item.Id}/PlaybackInfo?UserId=${session.userId}`, { method: 'POST', body: '{}' });
+  const source = info.MediaSources[0];
+  const ps = info.PlaySessionId;
+  const startSec = (item.UserData?.PlaybackPositionTicks || 0) / 1e7;
+  let choice = choosePlayback(item, source, ps);
+  playing = { item, source, playSessionId: ps, method: choice.method };
+
+  const load = (c) => {
+    $('#play-mode').textContent = c.label;
+    playing.method = c.method;
+    if (hls) { hls.destroy(); hls = null; }
+    if (c.url.includes('.m3u8') && window.Hls?.isSupported()) {
+      hls = new Hls({ startPosition: startSec });
+      hls.loadSource(c.url);
+      hls.attachMedia(video);
+    } else {
+      video.src = c.url;
+      video.addEventListener('loadedmetadata', () => { if (startSec) video.currentTime = startSec; }, { once: true });
+    }
+    video.play().catch(() => {});   // the tap on the tile counts as permission to play with sound
+  };
+
+  // Rule 3: raw file failed? Retry with audio conversion.
+  video.onerror = () => {
+    if (playing?.method === 'DirectPlay') {
+      const streams = source.MediaStreams || [];
+      const a = streams.find((s) => s.Index === source.DefaultAudioStreamIndex) || streams.find((s) => s.Type === 'Audio');
+      const v = streams.find((s) => s.Type === 'Video');
+      const vc = OK_VIDEO.includes((v?.Codec || '').toLowerCase()) ? v.Codec.toLowerCase() : 'h264';
+      load({ url: convertUrl(item, source, ps, a?.Index ?? 1, false, vc), method: 'DirectStream', label: 'Original video · audio → AAC (fallback)' });
+    }
+  };
+
+  load(choice);
+  report('');
+  clearInterval(progressTimer);
+  progressTimer = setInterval(() => report('/Progress'), 10000);
+}
+
+function report(kind) {
+  if (!playing) return;
+  api(`/Sessions/Playing${kind}`, {
+    method: 'POST',
+    body: JSON.stringify({
+      ItemId: playing.item.Id, MediaSourceId: playing.source.Id, PlaySessionId: playing.playSessionId,
+      PlayMethod: playing.method, PositionTicks: Math.floor(video.currentTime * 1e7),
+      IsPaused: video.paused, CanSeek: true,
+    }),
+  }).catch(() => {});
+}
+
+async function closePlayer() {
+  clearInterval(progressTimer);
+  report('/Stopped');
+  if (playing && playing.method !== 'DirectPlay') {
+    api(`/Videos/ActiveEncodings?DeviceId=${deviceId()}&PlaySessionId=${playing.playSessionId}`, { method: 'DELETE' }).catch(() => {});
+  }
+  if (hls) { hls.destroy(); hls = null; }
+  video.onerror = null;
+  video.removeAttribute('src'); video.load();
+  playing = null;
+  show('library');
+  render(navStack[navStack.length - 1] || pages.home, false);   // refresh progress bars
+}
+$('#close-player').addEventListener('click', closePlayer);
+$('#skip-back').addEventListener('click', () => (video.currentTime = Math.max(0, video.currentTime - 10)));
+$('#skip-fwd').addEventListener('click', () => (video.currentTime += 30));
+video.addEventListener('pause', () => report('/Progress'));
+
+// ---------- Start ----------
+if (session?.token) startLibrary(); else show('login');
