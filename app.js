@@ -214,16 +214,138 @@ function choosePlayback(item, source, ps) {
   };
 }
 
+const playerEl = $('#player');
+let markers = {};      // { introStart, introEnd, creditsStart } in seconds
+let nextEpisode = null;
+let hideTimer = null;
+let countdown = null;
+
+// ----- Full screen -----
+function enterFullscreen() {
+  const req = playerEl.requestFullscreen || playerEl.webkitRequestFullscreen;
+  if (req && !document.fullscreenElement) req.call(playerEl).catch?.(() => {});
+}
+function exitFullscreen() {
+  const ex = document.exitFullscreen || document.webkitExitFullscreen;
+  if (document.fullscreenElement || document.webkitFullscreenElement) ex?.call(document).catch?.(() => {});
+}
+$('#fs-btn').addEventListener('click', () =>
+  document.fullscreenElement ? exitFullscreen() : enterFullscreen());
+
+// ----- Controls show/hide (tap to show, they fade after 4s) -----
+function showControls() {
+  playerEl.classList.add('show-controls');
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => { if (!video.paused) playerEl.classList.remove('show-controls'); }, 4000);
+}
+playerEl.addEventListener('click', (e) => {
+  if (!e.target.closest('button, input')) {
+    playerEl.classList.contains('show-controls') ? playerEl.classList.remove('show-controls') : showControls();
+  } else {
+    showControls();   // tapping any button keeps controls up
+  }
+});
+
+// ----- Buttons -----
+$('#play-pause').addEventListener('click', () => (video.paused ? video.play() : video.pause()));
+$('#skip-back').addEventListener('click', () => (video.currentTime = Math.max(0, video.currentTime - 10)));
+$('#skip-fwd').addEventListener('click', () => (video.currentTime += 30));
+$('#skip-intro').addEventListener('click', () => { video.currentTime = markers.introEnd; });
+$('#next-ep').addEventListener('click', playNext);
+$('#close-player').addEventListener('click', closePlayer);
+
+video.addEventListener('play', () => { $('#play-pause').innerHTML = '&#10074;&#10074;'; showControls(); });
+video.addEventListener('pause', () => { $('#play-pause').innerHTML = '&#9654;'; playerEl.classList.add('show-controls'); report('/Progress'); });
+video.addEventListener('waiting', () => playerEl.classList.add('loading'));
+video.addEventListener('playing', () => playerEl.classList.remove('loading'));
+video.addEventListener('ended', () => { if (nextEpisode) startCountdown(); else closePlayer(); });
+
+// ----- Seek bar and times -----
+const fmt = (sec) => {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+};
+const duration = () => (isFinite(video.duration) && video.duration) || (playing?.source.RunTimeTicks || 0) / 1e7;
+let dragging = false;
+$('#seek').addEventListener('input', () => { dragging = true; $('#time-cur').textContent = fmt($('#seek').value / 1000 * duration()); });
+$('#seek').addEventListener('change', () => { video.currentTime = $('#seek').value / 1000 * duration(); dragging = false; });
+
+video.addEventListener('timeupdate', () => {
+  const t = video.currentTime, d = duration();
+  if (!dragging && d) $('#seek').value = (t / d) * 1000;
+  $('#time-cur').textContent = fmt(t);
+  $('#time-total').textContent = fmt(d);
+
+  // Skip intro: show while inside the intro
+  $('#skip-intro').hidden = !(markers.introEnd && t >= (markers.introStart || 0) && t < markers.introEnd - 1);
+
+  // Next episode: show once credits start (or last 45 seconds)
+  const creditsAt = markers.creditsStart || (d ? d - 45 : Infinity);
+  $('#next-ep').hidden = !(nextEpisode && t >= creditsAt);
+});
+
+// ----- Intro/credits markers + next episode (looked up from Emby) -----
+async function loadExtras(item) {
+  markers = {}; nextEpisode = null;
+  try {
+    const full = await api(`/Users/${session.userId}/Items/${item.Id}?Fields=Chapters`);
+    for (const ch of full.Chapters || []) {
+      const sec = ch.StartPositionTicks / 1e7;
+      if (ch.MarkerType === 'IntroStart') markers.introStart = sec;
+      if (ch.MarkerType === 'IntroEnd') markers.introEnd = sec;
+      if (ch.MarkerType === 'CreditsStart') markers.creditsStart = sec;
+    }
+  } catch {}
+  if (item.Type === 'Episode' && item.SeriesId) {
+    try {
+      const r = await api(`/Shows/${item.SeriesId}/Episodes?UserId=${session.userId}&StartItemId=${item.Id}&Limit=2&${FIELDS}`);
+      nextEpisode = r.Items.find((e) => e.Id !== item.Id) || null;
+    } catch {}
+  }
+}
+
+function startCountdown() {
+  let n = 8;
+  const btn = $('#next-ep');
+  btn.hidden = false;
+  playerEl.classList.add('show-controls');
+  clearInterval(countdown);
+  const tick = () => {
+    btn.innerHTML = `Next episode in ${n} &#9656;`;
+    if (n-- <= 0) playNext();
+  };
+  tick();
+  countdown = setInterval(tick, 1000);
+}
+
+async function playNext() {
+  const next = nextEpisode;
+  if (!next) return;
+  stopPlayback();
+  play(next);
+}
+
+// ----- Start / stop -----
 async function play(item) {
   show('player');
-  $('#player-title').textContent = item.SeriesName ? `${item.SeriesName} · ${item.Name}` : item.Name;
-  $('#play-mode').textContent = 'Loading…';
+  enterFullscreen();   // must happen right after the tap
+  playerEl.classList.add('loading', 'show-controls');
+  $('#next-ep').innerHTML = 'Next episode &#9656;';
+  $('#next-ep').hidden = true;
+  $('#skip-intro').hidden = true;
+  $('#player-title').textContent = item.SeriesName
+    ? `${item.SeriesName} · S${item.ParentIndexNumber ?? '?'}E${item.IndexNumber ?? '?'} · ${item.Name}` : item.Name;
+  $('#play-mode').textContent = '';
 
-  const info = await api(`/Items/${item.Id}/PlaybackInfo?UserId=${session.userId}`, { method: 'POST', body: '{}' });
+  const [info] = await Promise.all([
+    api(`/Items/${item.Id}/PlaybackInfo?UserId=${session.userId}`, { method: 'POST', body: '{}' }),
+    loadExtras(item),
+  ]);
   const source = info.MediaSources[0];
   const ps = info.PlaySessionId;
   const startSec = (item.UserData?.PlaybackPositionTicks || 0) / 1e7;
-  let choice = choosePlayback(item, source, ps);
+  const choice = choosePlayback(item, source, ps);
   playing = { item, source, playSessionId: ps, method: choice.method };
 
   const load = (c) => {
@@ -238,7 +360,7 @@ async function play(item) {
       video.src = c.url;
       video.addEventListener('loadedmetadata', () => { if (startSec) video.currentTime = startSec; }, { once: true });
     }
-    video.play().catch(() => {});   // the tap on the tile counts as permission to play with sound
+    video.play().catch(() => {});
   };
 
   // Rule 3: raw file failed? Retry with audio conversion.
@@ -270,8 +392,9 @@ function report(kind) {
   }).catch(() => {});
 }
 
-async function closePlayer() {
+function stopPlayback() {
   clearInterval(progressTimer);
+  clearInterval(countdown);
   report('/Stopped');
   if (playing && playing.method !== 'DirectPlay') {
     api(`/Videos/ActiveEncodings?DeviceId=${deviceId()}&PlaySessionId=${playing.playSessionId}`, { method: 'DELETE' }).catch(() => {});
@@ -280,13 +403,14 @@ async function closePlayer() {
   video.onerror = null;
   video.removeAttribute('src'); video.load();
   playing = null;
+}
+
+function closePlayer() {
+  stopPlayback();
+  exitFullscreen();
   show('library');
   render(navStack[navStack.length - 1] || pages.home, false);   // refresh progress bars
 }
-$('#close-player').addEventListener('click', closePlayer);
-$('#skip-back').addEventListener('click', () => (video.currentTime = Math.max(0, video.currentTime - 10)));
-$('#skip-fwd').addEventListener('click', () => (video.currentTime += 30));
-video.addEventListener('pause', () => report('/Progress'));
 
 // ---------- Start ----------
 if (session?.token) startLibrary(); else show('login');

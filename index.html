@@ -42,15 +42,38 @@
     <main id="content"></main>
   </section>
 
-  <!-- PLAYER SCREEN -->
+  <!-- PLAYER SCREEN: full screen, controls appear when you tap -->
   <section id="player" class="screen" hidden>
-    <video id="video" controls playsinline></video>
-    <div class="player-bar">
-      <button id="close-player" class="btn">&larr; Back</button>
-      <span id="player-title"></span>
-      <button id="skip-back" class="btn">&minus;10s</button>
-      <button id="skip-fwd" class="btn">+30s</button>
-      <span id="play-mode" class="badge"></span>
+    <video id="video" playsinline></video>
+    <div id="spinner" class="spinner"></div>
+
+    <div class="controls">
+      <div class="ctl-top">
+        <button id="close-player" class="icon-btn" aria-label="Back">&#8592;</button>
+        <div class="titles">
+          <div id="player-title"></div>
+          <div id="play-mode" class="badge"></div>
+        </div>
+        <button id="fs-btn" class="icon-btn" aria-label="Full screen">&#x26F6;</button>
+      </div>
+
+      <div class="ctl-center">
+        <button id="skip-back" class="icon-btn">&minus;10</button>
+        <button id="play-pause" class="icon-btn big" aria-label="Play/Pause">&#9654;</button>
+        <button id="skip-fwd" class="icon-btn">+30</button>
+      </div>
+
+      <div class="ctl-bottom">
+        <span id="time-cur">0:00</span>
+        <input id="seek" type="range" min="0" max="1000" value="0">
+        <span id="time-total">0:00</span>
+      </div>
+    </div>
+
+    <!-- These float over the video even when the controls are hidden -->
+    <div class="pills">
+      <button id="skip-intro" class="pill" hidden>Skip intro</button>
+      <button id="next-ep" class="pill pill-primary" hidden>Next episode &#9656;</button>
     </div>
   </section>
 
