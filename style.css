@@ -4,7 +4,9 @@
   --panel: #1a1d24;
   --text: #f2f3f5;
   --muted: #9aa0ab;
-  --accent: #e33b3b;
+  --accent: #f2f3f5;     /* highlight color: progress bars, main button */
+  --accent-text: #0f1115; /* text on top of the accent color */
+  --error: #f5b041;
   --radius: 14px;
   --tile-w: 200px;      /* poster width */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -21,7 +23,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   padding: 14px 24px; min-height: 56px; cursor: pointer;
 }
 .btn:active { transform: scale(.97); }
-.btn-primary { background: var(--accent); }
+.btn-primary { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 .btn-quiet { background: transparent; color: var(--muted); }
 
 /* Login */
@@ -33,7 +35,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font: inherit; font-size: 22px; padding: 14px; color: var(--text);
   background: var(--panel); border: 1px solid #2a2e37; border-radius: var(--radius);
 }
-.error { color: var(--accent); min-height: 1em; }
+.error { color: var(--error); min-height: 1em; }
 
 /* Top bar */
 .topbar {
