@@ -252,6 +252,7 @@ $('#skip-back').addEventListener('click', () => (video.currentTime = Math.max(0,
 $('#skip-fwd').addEventListener('click', () => (video.currentTime += 30));
 $('#skip-intro').addEventListener('click', () => { video.currentTime = markers.introEnd; });
 $('#next-ep').addEventListener('click', playNext);
+$('#next-btn').addEventListener('click', playNext);
 $('#close-player').addEventListener('click', closePlayer);
 
 video.addEventListener('play', () => { playerEl.classList.add('is-playing'); showControls(); });
@@ -335,6 +336,7 @@ async function loadExtras(item) {
       nextEpisode = r.Items.find((e) => e.Id !== item.Id) || null;
     } catch {}
   }
+  $('#next-btn').hidden = !nextEpisode;   // always-on Next button in the control bar
 }
 
 function startCountdown() {
@@ -367,6 +369,7 @@ async function play(item) {
   setBar(0); $('#seek-buffer').style.width = '0';
   $('#next-ep').hidden = true;
   $('#skip-intro').hidden = true;
+  $('#next-btn').hidden = true;
   $('#player-title').textContent = item.SeriesName
     ? `${item.SeriesName} · S${item.ParentIndexNumber ?? '?'}E${item.IndexNumber ?? '?'} · ${item.Name}` : item.Name;
   $('#play-mode').textContent = '';
