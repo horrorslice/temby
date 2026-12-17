@@ -254,8 +254,8 @@ $('#skip-intro').addEventListener('click', () => { video.currentTime = markers.i
 $('#next-ep').addEventListener('click', playNext);
 $('#close-player').addEventListener('click', closePlayer);
 
-video.addEventListener('play', () => { $('#play-pause').innerHTML = '&#10074;&#10074;'; showControls(); });
-video.addEventListener('pause', () => { $('#play-pause').innerHTML = '&#9654;'; playerEl.classList.add('show-controls'); report('/Progress'); });
+video.addEventListener('play', () => { playerEl.classList.add('is-playing'); showControls(); });
+video.addEventListener('pause', () => { playerEl.classList.remove('is-playing'); playerEl.classList.add('show-controls'); report('/Progress'); });
 video.addEventListener('waiting', () => playerEl.classList.add('loading'));
 video.addEventListener('playing', () => playerEl.classList.remove('loading'));
 video.addEventListener('ended', () => { if (nextEpisode) startCountdown(); else closePlayer(); });
@@ -268,13 +268,45 @@ const fmt = (sec) => {
 };
 const duration = () => (isFinite(video.duration) && video.duration) || (playing?.source.RunTimeTicks || 0) / 1e7;
 let dragging = false;
-$('#seek').addEventListener('input', () => { dragging = true; $('#time-cur').textContent = fmt($('#seek').value / 1000 * duration()); });
-$('#seek').addEventListener('change', () => { video.currentTime = $('#seek').value / 1000 * duration(); dragging = false; });
+const seekEl = $('#seek');
+function setBar(frac) {
+  frac = Math.min(1, Math.max(0, frac || 0));
+  $('#seek-fill').style.width = frac * 100 + '%';
+  $('#seek-thumb').style.left = frac * 100 + '%';
+}
+function fracFromEvent(e) {
+  const r = seekEl.getBoundingClientRect();
+  return (e.clientX - r.left) / r.width;
+}
+seekEl.addEventListener('pointerdown', (e) => {
+  dragging = true; seekEl.classList.add('dragging'); seekEl.setPointerCapture(e.pointerId);
+  const f = fracFromEvent(e); setBar(f); $('#time-cur').textContent = fmt(f * duration());
+  showControls();
+});
+seekEl.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const f = fracFromEvent(e); setBar(f); $('#time-cur').textContent = fmt(f * duration());
+  showControls();
+});
+seekEl.addEventListener('pointerup', (e) => {
+  if (!dragging) return;
+  dragging = false; seekEl.classList.remove('dragging');
+  video.currentTime = Math.min(1, Math.max(0, fracFromEvent(e))) * duration();
+});
+
+// Move the bar every screen frame for a smooth slide (timeupdate only fires ~4x a second)
+(function smooth() {
+  if (playing && !dragging && duration()) {
+    setBar(video.currentTime / duration());
+    const b = video.buffered;
+    if (b.length) $('#seek-buffer').style.width = (b.end(b.length - 1) / duration()) * 100 + '%';
+  }
+  requestAnimationFrame(smooth);
+})();
 
 video.addEventListener('timeupdate', () => {
   const t = video.currentTime, d = duration();
-  if (!dragging && d) $('#seek').value = (t / d) * 1000;
-  $('#time-cur').textContent = fmt(t);
+  if (!dragging) $('#time-cur').textContent = fmt(t);
   $('#time-total').textContent = fmt(d);
 
   // Skip intro: show while inside the intro
@@ -312,7 +344,7 @@ function startCountdown() {
   playerEl.classList.add('show-controls');
   clearInterval(countdown);
   const tick = () => {
-    btn.innerHTML = `Next episode in ${n} &#9656;`;
+    btn.querySelector('.label').textContent = `Next episode in ${n}`;
     if (n-- <= 0) playNext();
   };
   tick();
@@ -331,7 +363,8 @@ async function play(item) {
   show('player');
   enterFullscreen();   // must happen right after the tap
   playerEl.classList.add('loading', 'show-controls');
-  $('#next-ep').innerHTML = 'Next episode &#9656;';
+  $('#next-ep .label').textContent = 'Next episode';
+  setBar(0); $('#seek-buffer').style.width = '0';
   $('#next-ep').hidden = true;
   $('#skip-intro').hidden = true;
   $('#player-title').textContent = item.SeriesName
