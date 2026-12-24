@@ -138,4 +138,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   animation: spin 1s linear infinite; display: none;
 }
 #player.loading .spinner { display: block; }
+/* When controls are showing, the play button itself becomes the spinner (no overlap) */
+#player.loading.show-controls .spinner { display: none; }
+#player.loading #play-pause .ico { visibility: hidden; }
+#play-pause { position: relative; }
+#player.loading #play-pause::after {
+  content: ""; position: absolute; inset: 22px; border-radius: 50%;
+  border: 6px solid rgba(255,255,255,.2); border-top-color: #fff; animation: spin 1s linear infinite;
+}
 @keyframes spin { to { transform: rotate(360deg); } }

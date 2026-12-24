@@ -373,6 +373,8 @@ async function play(item) {
   $('#player-title').textContent = item.SeriesName
     ? `${item.SeriesName} · S${item.ParentIndexNumber ?? '?'}E${item.IndexNumber ?? '?'} · ${item.Name}` : item.Name;
   $('#play-mode').textContent = '';
+  $('#time-cur').textContent = '0:00';
+  $('#time-total').textContent = item.RunTimeTicks ? fmt(item.RunTimeTicks / 1e7) : '';
 
   const [info] = await Promise.all([
     api(`/Items/${item.Id}/PlaybackInfo?UserId=${session.userId}`, { method: 'POST', body: '{}' }),
