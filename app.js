@@ -182,7 +182,8 @@ function convertUrl(item, source, ps, audioIndex, copyAudio, videoCodec) {
   const p = new URLSearchParams({
     MediaSourceId: source.Id, DeviceId: deviceId(), PlaySessionId: ps, api_key: session.token,
     VideoCodec: videoCodec, AudioCodec: 'aac', AudioStreamIndex: audioIndex,
-    MaxAudioChannels: '2', TranscodingMaxAudioChannels: '2', AudioBitrate: '192000',
+    // Force a real stereo mix (keeps the center/dialog channel)
+    AudioChannels: '2', MaxAudioChannels: '2', TranscodingMaxAudioChannels: '2', AudioBitrate: '192000',
     AllowVideoStreamCopy: 'true', AllowAudioStreamCopy: copyAudio ? 'true' : 'false',
     SegmentContainer: 'ts', BreakOnNonKeyFrames: 'true',
   });
@@ -205,7 +206,7 @@ function choosePlayback(item, source, ps) {
   }
   const vOut = videoOk ? vCodec : 'h264';
   const label = videoOk
-    ? `Original video · audio ${defAudio?.Codec?.toUpperCase()} → AAC`
+    ? `Original video · audio ${defAudio?.Codec?.toUpperCase()} ${defAudio?.Channels || '?'}ch → AAC stereo · track ${defAudio?.Index} ${defAudio?.DisplayTitle || ''} (${audios.length} tracks)`
     : `Converting video (${vCodec}) — heavy on server`;
   return {
     url: convertUrl(item, source, ps, defAudio?.Index ?? 1, audioOk, vOut),
