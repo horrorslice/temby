@@ -198,15 +198,19 @@ function choosePlayback(item, source, ps) {
   const defAudio = audios.find((s) => s.Index === source.DefaultAudioStreamIndex) || audios.find((s) => s.IsDefault) || audios[0];
   const vCodec = (vStream?.Codec || '').toLowerCase();
   const videoOk = !vStream || OK_VIDEO.includes(vCodec);
-  const audioOk = !defAudio || OK_AUDIO.includes((defAudio.Codec || '').toLowerCase());
+  // Surround (more than 2 channels) counts as NOT ok: the Tesla browser drops the
+  // center channel, which is where the dialog lives. Emby mixes it down to stereo.
+  const audioOk = !defAudio ||
+    (OK_AUDIO.includes((defAudio.Codec || '').toLowerCase()) && (defAudio.Channels || 2) <= 2);
+  const audioInfo = defAudio ? `${(defAudio.Codec || '?').toUpperCase()} ${defAudio.Channels || '?'}ch` : 'no audio';
   const containerOk = OK_CONTAINERS.includes((source.Container || '').toLowerCase());
 
   if (videoOk && audioOk && containerOk) {
-    return { url: staticUrl(item, source, ps), method: 'DirectPlay', label: 'Original file' };
+    return { url: staticUrl(item, source, ps), method: 'DirectPlay', label: `Original file · audio ${audioInfo}` };
   }
   const vOut = videoOk ? vCodec : 'h264';
   const label = videoOk
-    ? `Original video · audio ${defAudio?.Codec?.toUpperCase()} ${defAudio?.Channels || '?'}ch → AAC stereo · track ${defAudio?.Index} ${defAudio?.DisplayTitle || ''} (${audios.length} tracks)`
+    ? `Original video · audio ${audioInfo} → AAC stereo · track ${defAudio?.Index} ${defAudio?.DisplayTitle || ''} (${audios.length} tracks)`
     : `Converting video (${vCodec}) — heavy on server`;
   return {
     url: convertUrl(item, source, ps, defAudio?.Index ?? 1, audioOk, vOut),
