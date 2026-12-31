@@ -1,77 +1,91 @@
 /* ---------- Music section ---------- */
-.m-tools { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.m-tools { display: flex; align-items: center; gap: .875rem; margin-top: .75rem; }
 .m-tools .search-box { margin: 0; flex: 1; min-width: 0; }
-.m-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 66px; white-space: nowrap; }
-.m-btn .ico { width: 26px; height: 26px; margin: 0; }
-.m-switch { display: flex; background: var(--panel); border-radius: var(--radius); padding: 6px; }
-.m-switch button { font: inherit; font-size: 18px; color: var(--muted); background: none; border: 0; border-radius: 10px; min-height: 54px; padding: 0 20px; cursor: pointer; white-space: nowrap; }
+.m-btn { display: inline-flex; align-items: center; justify-content: center; gap: .625rem; min-height: 4.125rem; white-space: nowrap; }
+.m-btn .ico { width: 1.625rem; height: 1.625rem; margin: 0; }
+.m-switch { display: flex; background: var(--panel); border-radius: var(--radius); padding: .375rem; }
+.m-switch button { font: inherit; font-size: 1.125rem; color: var(--muted); background: none; border: 0; border-radius: .625rem; min-height: 3.375rem; padding: 0 1.25rem; cursor: pointer; white-space: nowrap; }
 .m-switch button.on { background: var(--raised); color: var(--text); font-weight: 600; }
 .tile.album .img { aspect-ratio: 1; }
 
-.m-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: center; gap: 18px; height: 124px; padding: 0 28px; background: var(--panel); border-top: 1px solid var(--line); }
-.m-bar-line { position: absolute; left: 0; top: 0; height: 4px; background: var(--accent); }
-.m-bar .art { width: 88px; height: 88px; border-radius: 10px; flex: none; background: var(--raised) center / cover; }
+.m-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: center; gap: 1.125rem; height: 7.75rem; padding: 0 1.75rem; background: var(--panel); border-top: 1px solid var(--line); }
+.m-bar-line { position: absolute; left: 0; top: 0; height: .25rem; background: var(--accent); }
+.m-bar .art { width: 5.5rem; height: 5.5rem; border-radius: .625rem; flex: none; background: var(--raised) center / cover; }
 .m-bar .txt { flex: 1; min-width: 0; }
-.m-title { font-size: 23px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.m-sub { color: var(--muted); font-size: 18px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.m-bar .icon-btn { width: 80px; height: 80px; flex: none; }
+.m-title { font-size: 1.4375rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-sub { color: var(--muted); font-size: 1.125rem; margin-top: .25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-bar .icon-btn { width: 5rem; height: 5rem; flex: none; }
 .m-bar .icon-btn.main, .m-now .icon-btn.main { background: var(--accent); color: var(--accent-text); }
-body.has-music-bar #content { padding-bottom: 160px; }
+body.has-music-bar #content { padding-bottom: 10rem; }
 
-.m-now { position: fixed; inset: 0; z-index: 45; background: var(--bg); padding: 24px 40px 32px; display: flex; flex-direction: column; }
+.m-now { position: fixed; inset: 0; z-index: 45; background: var(--bg); padding: 1.5rem 2.5rem 2rem; display: flex; flex-direction: column; }
 .m-now-top { display: flex; align-items: center; justify-content: space-between; }
-.m-now-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; margin-top: 22px; }
-.m-now .cover { width: 100%; max-width: 440px; aspect-ratio: 1; border-radius: 18px; background: var(--raised) center / cover; margin: 0 auto; }
-.m-now .big-title { font-size: 34px; font-weight: 700; margin-top: 22px; }
-.m-now .m-sub { font-size: 21px; }
-.m-seek { display: flex; align-items: center; gap: 14px; font-size: 18px; color: var(--muted); margin-top: 12px; font-variant-numeric: tabular-nums; }
-.m-ctl { display: flex; justify-content: center; align-items: center; gap: 26px; margin-top: 10px; }
-.m-ctl .icon-btn { width: 92px; height: 92px; }
-.m-ctl .icon-btn.main { width: 116px; height: 116px; }
-.m-ctl .icon-btn.main .ico { width: 52px; height: 52px; }
-.m-list-head { font-size: 26px; font-weight: 700; margin: 0 0 12px; }
+.m-now-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; margin-top: 1.375rem; }
+.m-now .cover { width: 100%; max-width: 27.5rem; aspect-ratio: 1; border-radius: 1.125rem; background: var(--raised) center / cover; margin: 0 auto; }
+.m-now .big-title { font-size: 2.125rem; font-weight: 700; margin-top: 1.375rem; }
+.m-now .m-sub { font-size: 1.3125rem; }
+.m-seek { display: flex; align-items: center; gap: .875rem; font-size: 1.125rem; color: var(--muted); margin-top: .75rem; font-variant-numeric: tabular-nums; }
+.m-ctl { display: flex; justify-content: center; align-items: center; gap: 1.625rem; margin-top: .625rem; }
+.m-ctl .icon-btn { width: 5.75rem; height: 5.75rem; }
+.m-ctl .icon-btn.main { width: 7.25rem; height: 7.25rem; }
+.m-ctl .icon-btn.main .ico { width: 3.25rem; height: 3.25rem; }
+.m-list-head { font-size: 1.625rem; font-weight: 700; margin: 0 0 .75rem; }
 .m-list { overflow-y: auto; }
-.m-song { display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 0 16px; border-radius: 12px; cursor: pointer; }
+.m-song { display: flex; align-items: center; gap: 1rem; min-height: 5.25rem; padding: 0 1rem; border-radius: .75rem; cursor: pointer; }
 .m-song.on { background: var(--panel); }
-.m-song .art { width: 60px; height: 60px; border-radius: 8px; flex: none; background: var(--raised) center / cover; }
+.m-song .art { width: 3.75rem; height: 3.75rem; border-radius: .5rem; flex: none; background: var(--raised) center / cover; }
 .m-song .txt { flex: 1; min-width: 0; }
-.m-song .m-title { font-size: 21px; }
-.m-song .m-sub { font-size: 17px; }
-.m-ready { color: var(--ready); font-size: 17px; display: flex; align-items: center; gap: 6px; }
-.m-wait { color: var(--muted); font-size: 17px; }
+.m-song .m-title { font-size: 1.3125rem; }
+.m-song .m-sub { font-size: 1.0625rem; }
+.m-ready { color: var(--ready); font-size: 1.0625rem; display: flex; align-items: center; gap: .375rem; }
+.m-wait { color: var(--muted); font-size: 1.0625rem; }
 
-.m-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 18px; cursor: pointer; }
+.m-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1.125rem; cursor: pointer; }
 .m-bar .icon-btn, .m-now .icon-btn { color: var(--text); background: var(--raised); }
 .m-bar .icon-btn.main, .m-now .icon-btn.main { background: var(--accent); color: var(--accent-text); }
 .m-play .i-pause, .m-playing .m-play .i-play { display: none; }
 .m-playing .m-play .i-pause { display: block; }
 .m-now .seek-track { background: var(--raised); }
 .m-now .seek-thumb { background: var(--accent); }
-.m-now-right { display: flex; align-items: center; gap: 12px; }
-.m-now .cover { max-width: min(440px, 44vh); }
+.m-now-right { display: flex; align-items: center; gap: .75rem; }
+/* The cover shrinks to fit, so the buttons always stay on screen */
+.m-now-body { grid-template-rows: minmax(0, 1fr); }
+.m-now-body > div:first-child { display: flex; flex-direction: column; min-height: 0; }
+.m-now-body > div:first-child > * { flex: none; }
+.m-now-body > div:first-child > .cover { flex: 0 1 27.5rem; min-height: 0; width: auto; max-width: 100%; }
+@media (max-height: 740px) {
+  .m-now { padding: 1rem 2rem 1.25rem; }
+  .m-now-body { margin-top: .875rem; }
+  .m-now .big-title { font-size: 1.75rem; margin-top: .75rem; }
+  .m-seek { margin-top: .25rem; }
+  .m-ctl { margin-top: .25rem; }
+  .m-ctl .icon-btn { width: 5.25rem; height: 5.25rem; }
+  .m-ctl .icon-btn.main { width: 6.25rem; height: 6.25rem; }
+}
 .m-now .big-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.m-now .m-status { font-size: 17px; min-height: 1.3em; }
-.m-song .num { width: 34px; text-align: right; color: var(--muted); font-size: 18px; flex: none; }
-.m-song .time { color: var(--muted); font-size: 17px; }
-.m-head { display: flex; align-items: center; gap: 28px; margin: 14px 0 22px; }
-.m-head .art { width: 200px; height: 200px; border-radius: 16px; flex: none; background: var(--raised) center / cover; }
-.m-head h2 { font-size: 34px; margin: 0 0 6px; }
-.m-head .m-actions { display: flex; gap: 14px; margin-top: 20px; }
-.m-foot { display: flex; gap: 14px; margin-top: 34px; }
-.m-login { margin: 40px auto; }
-.m-login h2 { font-size: 32px; margin: 0; }
-.m-login p { margin: 0; color: var(--muted); font-size: 18px; line-height: 1.4; }
+.m-now .m-status { font-size: 1.0625rem; min-height: 1.3em; }
+.m-song .num { width: 2.125rem; text-align: right; color: var(--muted); font-size: 1.125rem; flex: none; }
+.m-song .time { color: var(--muted); font-size: 1.0625rem; }
+.m-head { display: flex; align-items: center; gap: 1.75rem; margin: .875rem 0 1.375rem; }
+.m-head .art { width: 12.5rem; height: 12.5rem; border-radius: 1rem; flex: none; background: var(--raised) center / cover; }
+.m-head h2 { font-size: 2.125rem; margin: 0 0 .375rem; }
+.m-head .m-actions { display: flex; gap: .875rem; margin-top: 1.25rem; }
+.m-foot { display: flex; gap: .875rem; margin-top: 2.125rem; }
+.m-login { margin: 2.5rem auto; }
+.m-login h2 { font-size: 2rem; margin: 0; }
+.m-login p { margin: 0; color: var(--muted); font-size: 1.125rem; line-height: 1.4; }
 .m-login p.error { color: var(--error); }
 .tile.album .img.liked { display: grid; place-items: center; color: var(--text); background: var(--raised); }
-.tile.album .img.liked .ico { width: 80px; height: 80px; }
+.tile.album .img.liked .ico { width: 5rem; height: 5rem; }
 
-.m-making { min-height: 270px; }   /* holds the space so the page doesn't jump */
+.m-making { min-height: 16.875rem; }   /* holds the space so the page doesn't jump */
 .tile.album .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 @media (max-width: 800px) {
   .m-tools { flex-wrap: wrap; }
   .m-tools .search-box { flex-basis: 100%; }
-  .m-now { overflow-y: auto; padding: 16px; }
+  .m-now { overflow-y: auto; padding: 1rem; }
   .m-now-body { display: block; }
-  .m-list { margin-top: 30px; }
+  .m-now-body > div:first-child > .cover { width: 100%; max-width: 27.5rem; flex: none; }
+  .m-list { margin-top: 1.875rem; }
 }

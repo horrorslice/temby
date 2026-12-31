@@ -435,10 +435,12 @@
   }
 
   // ---------- Daily mixes ----------
-  // Each mix is one of the genres you play most: about half songs you play or like,
-  // and half from the same genre that you haven't heard in the last month.
+  // Each mix is built around one artist you play a lot, plus the similar artists in your
+  // library (Navidrome looks those up). About half are songs you play or like, and half
+  // are ones you haven't heard in the last month.
   // They are made once a day (from 4 AM) and stay the same until the next day.
-  let mixes = read('music-mixes', null);   // { day, list: [{ name, sub, songs }] }
+  let mixes = read('music-mixes', null);    // { version, day, list: [{ name, sub, cover, songs }] }
+  if (mixes?.version !== 2) mixes = null;   // made by an older recipe
   let making = null;
   const today = () => new Date(Date.now() - 4 * 3600e3).toDateString();
 
@@ -447,11 +449,14 @@
     const who = account;
     making ||= makeMixes().then((list) => {
       if (account !== who) return [];
-      if (list.length) { mixes = { day: today(), list }; write('music-mixes', mixes); }
+      if (list.length) { mixes = { version: 2, day: today(), list }; write('music-mixes', mixes); }
       return list;
     }).catch(() => mixes?.list || []).finally(() => { making = null; });   // no luck: keep yesterday's
     return making;
   }
+
+  const genresOf = (x) => [...new Set([x.genre, ...(x.genres || []).map((g) => g.name)].filter(Boolean))];
+  const BROAD = /^(rock|pop|alternative|alternative rock|alt\.? rock|pop[ /]rock|indie|other|unknown|misc|soundtrack|general)$/i;
 
   async function makeMixes() {
     const [likedR, oftenR, recentR] = await Promise.all([
@@ -469,36 +474,64 @@
       for (const s of got.flatMap((r) => r?.album?.song || [])) if (s.playCount > 0) known.set(s.id, s);
     }
 
-    // Which genres do you play most?
-    const score = {};
-    const add = (genre, n) => { if (genre) score[genre] = (score[genre] || 0) + n; };
+    // Which artists do you play most?
+    const fans = new Map();   // artist id -> { id, name, love, genres }
     const love = (s) => (s.starred ? 3 : 0) + Math.min(s.playCount || 0, 10) / 2;
-    known.forEach((s) => add(s.genre, love(s)));
-    often.forEach((a) => add(a.genre, Math.min(a.playCount || 0, 20) / 5));
-    const genres = Object.keys(score).sort((a, b) => score[b] - score[a]).slice(0, MIXES * 2);
+    const add = (x, n) => {
+      if (!x.artistId || /^various artists$/i.test(x.artist || '')) return;
+      const f = fans.get(x.artistId) || { id: x.artistId, name: x.artist, love: 0, genres: new Set() };
+      f.love += n;
+      genresOf(x).forEach((g) => f.genres.add(g));
+      fans.set(x.artistId, f);
+    };
+    known.forEach((s) => add(s, love(s)));
+    often.forEach((a) => add(a, Math.min(a.playCount || 0, 20) / 5));
+    const favorites = [...fans.values()].sort((a, b) => b.love - a.love).slice(0, MIXES * 3);
 
     const used = new Set();
     const monthAgo = Date.now() - 30 * 864e5;
-    async function mix(genre) {
-      const picked = [], perArtist = {};
+    function pick(mine, others) {
+      const picked = new Set(), perArtist = {};
       const take = (songs, limit, max) => {
         for (const s of songs) {
-          if (picked.length >= limit) break;
-          if (used.has(s.id) || picked.includes(s) || (perArtist[s.artist] || 0) >= max) continue;
-          if (picked.some((x) => x.id === s.id)) continue;
-          perArtist[s.artist] = (perArtist[s.artist] || 0) + 1;
-          picked.push(s);
+          if (picked.size >= limit) break;
+          if (used.has(s.id) || (perArtist[s.artistId] || 0) >= max || [...picked].some((x) => x.id === s.id)) continue;
+          perArtist[s.artistId] = (perArtist[s.artistId] || 0) + 1;
+          picked.add(s);
         }
       };
-      const mine = [...known.values()].filter((s) => !genre || s.genre === genre)
-        .map((s) => [s, love(s) + Math.random() * 6]).sort((a, b) => b[1] - a[1]).map(([s]) => s);
-      const r = await ask('getRandomSongs', { size: 150, ...(genre ? { genre } : {}) });
-      const random = r.randomSongs?.song || [];
-      const rested = random.filter((s) => !s.played || Date.parse(s.played) < monthAgo);
+      mine = mine.map((s) => [s, love(s) + Math.random() * 6]).sort((a, b) => b[1] - a[1]).map(([s]) => s);
+      others = shuffled(others);
       take(mine, MIX_SONGS / 2, 5);
-      take(rested, MIX_SONGS, 6);
-      take([...mine, ...random], MIX_SONGS, 12);   // small genre: fill up with whatever fits
-      return picked;
+      take(others.filter((s) => !s.played || Date.parse(s.played) < monthAgo), MIX_SONGS, 6);
+      take([...mine, ...others], MIX_SONGS, 12);   // small group: fill up with whatever fits
+      return [...picked];
+    }
+
+    // Songs that belong with this artist. Better no mix than a random one.
+    let genreSizes = null;
+    async function around(artist) {
+      const [info, like] = [
+        await ask('getArtistInfo2', { id: artist.id, count: 40 }).catch(() => ({})),
+        await ask('getSimilarSongs2', { id: artist.id, count: 200 }).catch(() => ({})),
+      ];
+      const members = new Set([artist.id, ...(info.artistInfo2?.similarArtist || []).map((a) => a.id)]);
+      const fits = (s) => members.has(s.artistId);
+      if (members.size >= 3) {
+        const songs = (like.similarSongs2?.song || []).filter(fits);
+        return { members, songs: pick([...known.values()].filter(fits), songs) };
+      }
+      // Navidrome found no similar artists: use the artist's narrowest genre, but never a catch-all like "Rock"
+      if (!genreSizes) {
+        const all = (await ask('getGenres')).genres?.genre || [];
+        const total = all.reduce((n, g) => n + g.songCount, 0);
+        genreSizes = new Map(all.filter((g) => !BROAD.test(g.value) && g.songCount >= 15 && (all.length < 6 || g.songCount < total * 0.2)).map((g) => [g.value, g.songCount]));
+      }
+      const genre = [...artist.genres].filter((g) => genreSizes.has(g)).sort((a, b) => genreSizes.get(a) - genreSizes.get(b))[0];
+      if (!genre) return { members, songs: [] };
+      const r = await ask('getRandomSongs', { size: 150, genre });
+      const songs = pick([...known.values()].filter((s) => genresOf(s).includes(genre)), r.randomSongs?.song || []);
+      return { members: new Set([...members, ...songs.map((s) => s.artistId)]), songs };
     }
     // Shuffle, but avoid the same artist twice in a row
     function spread(songs) {
@@ -516,17 +549,27 @@
     }
 
     const list = [];
-    for (const genre of [...genres, null]) {   // null = a bit of everything
-      if (list.length >= MIXES) break;
-      const songs = await mix(genre).catch(() => []);
-      if (songs.length < (genre ? 15 : 1)) continue;
+    const addMix = (songs, first) => {
       songs.forEach((s) => used.add(s.id));
       const tally = {};
-      songs.forEach((s, i) => { if (s.artist) tally[s.artist] = (tally[s.artist] || 0) + 1 + (i < 5 ? 1 : 0); });
-      const top = Object.keys(tally).sort((a, b) => tally[b] - tally[a]).slice(0, 3);
+      songs.forEach((s) => { if (s.artist) tally[s.artist] = (tally[s.artist] || 0) + 1; });
+      const top = [...new Set([first, ...Object.keys(tally).sort((a, b) => tally[b] - tally[a])].filter(Boolean))].slice(0, 3);
       const face = songs.find((s) => s.artist === top[0] && s.coverArt) || songs.find((s) => s.coverArt);
-      list.push({ name: `Daily Mix ${list.length + 1}`, sub: `${genre || 'A bit of everything'} · ${top.join(', ')}`,
-        cover: face?.coverArt, songs: spread(songs).map(slim) });
+      list.push({ name: `Daily Mix ${list.length + 1}`, sub: top.join(', '), cover: face?.coverArt, songs: spread(songs).map(slim) });
+    };
+    const covered = new Set();   // artists already in a mix don't get their own
+    for (const artist of favorites) {
+      if (list.length >= MIXES) break;
+      if (covered.has(artist.id)) continue;
+      const { members, songs } = await around(artist).catch(() => ({ songs: [] }));
+      if (songs.length < 15) continue;
+      members.forEach((id) => covered.add(id));
+      addMix(songs, artist.name);
+    }
+    if (!list.length) {   // no listening history or nothing to go on: one general mix
+      const r = await ask('getRandomSongs', { size: 150 });
+      const songs = pick([...known.values()], r.randomSongs?.song || []);
+      if (songs.length) { addMix(songs); list[0].sub = 'A bit of everything'; }
     }
     if (!list.length) throw new Error('nothing to mix');
     return list;
