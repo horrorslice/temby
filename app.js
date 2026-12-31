@@ -75,7 +75,8 @@ $('#logout-btn').addEventListener('click', logout);
 
 // ---------- Library ----------
 const FIELDS = 'Fields=PrimaryImageAspectRatio,ProductionYear,UserData,SeriesInfo&EnableImageTypes=Primary,Thumb,Backdrop';
-let navStack = [];   // for the Back button inside the library
+let navStack = [];
+let lastSearch = '';   // remembered so Back returns to your results   // for the Back button inside the library
 
 function tile(item, wide = false) {
   const el = document.createElement('div');
@@ -137,6 +138,37 @@ const pages = {
   movies: async () => {
     const r = await api(`/Users/${session.userId}/Items?IncludeItemTypes=Movie&Recursive=true&SortBy=SortName&${FIELDS}`);
     return [section('Movies', r.Items, { grid: true })];
+  },
+  search: async () => {
+    // Search box stays put; only the results underneath change as you type
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<input id="search-box" class="search-box" type="search" placeholder="Search movies, shows, episodes…" autocomplete="off">
+                      <div id="search-results"></div>`;
+    const box = wrap.querySelector('input');
+    const results = wrap.querySelector('#search-results');
+    let timer = null, last = '';
+    box.value = lastSearch;
+    const run = async () => {
+      const q = box.value.trim();
+      lastSearch = box.value;
+      if (q === last) return;
+      last = q;
+      if (q.length < 2) { results.innerHTML = ''; return; }
+      results.innerHTML = '<div class="loading">Searching…</div>';
+      const r = await api(`/Users/${session.userId}/Items?SearchTerm=${encodeURIComponent(q)}&IncludeItemTypes=Movie,Series,Episode&Recursive=true&Limit=60&${FIELDS}`);
+      if (q !== last) return;   // a newer search already started
+      results.innerHTML = '';
+      const movies = r.Items.filter((i) => i.Type === 'Movie');
+      const shows = r.Items.filter((i) => i.Type === 'Series');
+      const eps = r.Items.filter((i) => i.Type === 'Episode');
+      if (!r.Items.length) results.innerHTML = '<div class="empty">No matches.</div>';
+      if (shows.length) results.appendChild(section('TV shows', shows));
+      if (movies.length) results.appendChild(section('Movies', movies));
+      if (eps.length) results.appendChild(section('Episodes', eps, { wide: true }));
+    };
+    box.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 350); });
+    setTimeout(() => { box.focus(); if (box.value) run(); }, 0);
+    return [wrap];
   },
   tv: async () => {
     const r = await api(`/Users/${session.userId}/Items?IncludeItemTypes=Series&Recursive=true&SortBy=SortName&${FIELDS}`);
