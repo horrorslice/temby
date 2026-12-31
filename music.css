@@ -65,6 +65,9 @@ body.has-music-bar #content { padding-bottom: 160px; }
 .tile.album .img.liked { display: grid; place-items: center; color: var(--text); background: var(--raised); }
 .tile.album .img.liked .ico { width: 80px; height: 80px; }
 
+.m-making { min-height: 270px; }   /* holds the space so the page doesn't jump */
+.tile.album .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
 @media (max-width: 800px) {
   .m-tools { flex-wrap: wrap; }
   .m-tools .search-box { flex-basis: 100%; }
