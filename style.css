@@ -1,12 +1,5 @@
-/* ---- Tweak these to restyle the whole app ---- */
+/* Colors live in themes.css. Sizes and font are here. */
 :root {
-  --bg: #0f1115;
-  --panel: #1a1d24;
-  --text: #f2f3f5;
-  --muted: #9aa0ab;
-  --accent: #f2f3f5;     /* highlight color: progress bars, main button */
-  --accent-text: #0f1115; /* text on top of the accent color */
-  --error: #f5b041;
   --radius: 14px;
   --tile-w: 200px;      /* poster width */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -33,14 +26,14 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .login-box label { display: grid; gap: 6px; color: var(--muted); font-size: 18px; }
 .login-box input {
   font: inherit; font-size: 22px; padding: 14px; color: var(--text);
-  background: var(--panel); border: 1px solid #2a2e37; border-radius: var(--radius);
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
 }
 .error { color: var(--error); min-height: 1em; }
 
 /* Top bar */
 .topbar {
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
-  padding: 16px 28px; background: rgba(15,17,21,.95);
+  padding: 16px 28px; background: var(--bg);
 }
 .tabs { display: flex; gap: 8px; flex: 1; }
 .tab {
@@ -69,7 +62,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 
 .search-box {
   width: 100%; margin-top: 16px; font: inherit; font-size: 24px; padding: 18px 22px; color: var(--text);
-  background: var(--panel); border: 1px solid #2a2e37; border-radius: var(--radius); outline: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); outline: none;
 }
 .search-box:focus { border-color: var(--accent); }
 .empty, .loading { color: var(--muted); font-size: 20px; padding: 40px 0; }

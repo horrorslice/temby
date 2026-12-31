@@ -105,16 +105,20 @@ function section(title, items, { wide = false, grid = false } = {}) {
   items.forEach((it) => list.appendChild(tile(it, wide)));
   return wrap;
 }
+let renderCount = 0;
 async function render(builder, push = true) {
+  const mine = ++renderCount;   // so a slow page can't replace a newer one
   if (push) navStack.push(builder);
   $('#back-btn').hidden = navStack.length < 2;
   const c = $('#content');
   c.innerHTML = '<div class="loading">Loading…</div>';
   try {
     const parts = await builder();
+    if (mine !== renderCount) return;
     c.innerHTML = '';
     parts.forEach((p) => c.appendChild(p));
   } catch (err) {
+    if (mine !== renderCount) return;
     c.innerHTML = `<div class="empty">Couldn't load: ${err.message}</div>`;
   }
   window.scrollTo(0, 0);

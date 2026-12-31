@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Emby for Tesla</title>
+  <link rel="stylesheet" href="themes.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="music.css">
+  <script src="themes.js"></script>
   <!-- hls.js: lets the browser play Emby's converted-audio stream -->
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
 </head>
@@ -36,8 +39,10 @@
         <button class="tab" data-tab="movies">Movies</button>
         <button class="tab" data-tab="tv">TV</button>
         <button class="tab" data-tab="search">Search</button>
+        <button class="tab" data-tab="music">Music</button>
       </nav>
       <button id="back-btn" class="btn" hidden><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Back</button>
+      <button class="btn btn-quiet theme-btn">Theme</button>
       <button id="logout-btn" class="btn btn-quiet">Sign out</button>
     </header>
     <main id="content"></main>
@@ -79,6 +84,38 @@
     </div>
   </section>
 
+  <!-- MUSIC: the bar along the bottom, and the Now playing screen it opens -->
+  <div id="m-bar" class="m-bar" hidden>
+    <div class="m-bar-line"></div>
+    <div class="m-open"><div class="art m-art"></div><div class="txt"><div class="m-title m-name"></div><div class="m-sub m-status"></div></div></div>
+    <button class="icon-btn m-prev" aria-label="Previous song"></button>
+    <button class="icon-btn main m-play" aria-label="Play or pause"></button>
+    <button class="icon-btn m-next" aria-label="Next song"></button>
+  </div>
+  <div id="m-now" class="m-now" hidden>
+    <div class="m-now-top">
+      <button class="btn m-btn m-close"></button>
+      <span class="m-now-right"><button class="btn btn-quiet theme-btn">Theme</button><span class="m-switch"></span></span>
+    </div>
+    <div class="m-now-body">
+      <div>
+        <div class="cover m-art"></div>
+        <div class="big-title m-name"></div>
+        <div class="m-sub m-from"></div>
+        <div class="m-sub m-status"></div>
+        <div class="m-seek"><span class="m-cur">0:00</span><div class="seek"><div class="seek-track"><div class="seek-fill"></div></div><div class="seek-thumb"></div></div><span class="m-total">0:00</span></div>
+        <div class="m-ctl">
+          <button class="icon-btn m-prev" aria-label="Previous song"></button>
+          <button class="icon-btn main m-play" aria-label="Play or pause"></button>
+          <button class="icon-btn m-next" aria-label="Next song"></button>
+        </div>
+      </div>
+      <div class="m-list"><h2 class="m-list-head">Up next</h2><div class="m-queue"></div></div>
+    </div>
+  </div>
+  <audio id="m-audio" preload="auto"></audio>
+
   <script src="app.js"></script>
+  <script src="music.js"></script>
 </body>
 </html>
