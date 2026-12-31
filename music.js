@@ -14,6 +14,8 @@
   const SMALLER_KBPS = 320;              // MP3 quality for "Smaller"
   const STALL_SECONDS = 10;              // reconnect if a playing song freezes this long
   const FIRST_LOAD_SECONDS = 60;         // ...but give a song this long to start
+  const MIXES = 5;                       // how many daily mixes
+  const MIX_SONGS = 50;                  // songs in each one
   const LOSSLESS = ['flac', 'alac', 'wav', 'aiff', 'aif', 'ape', 'wv', 'dsf', 'dff'];
 
   // ---------- Small helpers ----------
@@ -37,6 +39,10 @@
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   };
+
+  // Keep only what the player needs from a song
+  const slim = ({ id, title, artist, album, coverArt, duration, suffix, bitRate, size }) =>
+    ({ id, title, artist, album, coverArt, duration, suffix, bitRate, size });
 
   // ---------- Talking to Navidrome ----------
   let account = read('navidrome', null);   // { server, user, token, salt }: never the password
@@ -73,8 +79,8 @@
   function signOut() {
     stop();
     account = null;
-    ['navidrome', 'music-queue', 'music-saved'].forEach((k) => localStorage.removeItem(k));
-    saved = {}; memory.clear();
+    ['navidrome', 'music-queue', 'music-saved', 'music-mixes'].forEach((k) => localStorage.removeItem(k));
+    saved = {}; memory.clear(); mixes = null;
     window.caches?.delete(CACHE);
     render(pages.music, false);
   }
@@ -194,8 +200,7 @@
 
   function playList(songs, at = 0, keepGoing = false) {
     if (!songs.length) return;
-    queue = songs.map(({ id, title, artist, album, coverArt, duration, suffix, bitRate, size }) =>
-      ({ id, title, artist, album, coverArt, duration, suffix, bitRate, size }));
+    queue = songs.map(slim);
     endless = keepGoing;
     retries = 0;
     load(at, 0, true);
@@ -429,6 +434,104 @@
     if (!box.children.length) box.appendChild(el('empty', 'Nothing after this song.'));
   }
 
+  // ---------- Daily mixes ----------
+  // Each mix is one of the genres you play most: about half songs you play or like,
+  // and half from the same genre that you haven't heard in the last month.
+  // They are made once a day (from 4 AM) and stay the same until the next day.
+  let mixes = read('music-mixes', null);   // { day, list: [{ name, sub, songs }] }
+  let making = null;
+  const today = () => new Date(Date.now() - 4 * 3600e3).toDateString();
+
+  function getMixes() {
+    if (mixes?.day === today()) return Promise.resolve(mixes.list);
+    const who = account;
+    making ||= makeMixes().then((list) => {
+      if (account !== who) return [];
+      if (list.length) { mixes = { day: today(), list }; write('music-mixes', mixes); }
+      return list;
+    }).catch(() => mixes?.list || []).finally(() => { making = null; });   // no luck: keep yesterday's
+    return making;
+  }
+
+  async function makeMixes() {
+    const [likedR, oftenR, recentR] = await Promise.all([
+      ask('getStarred2'),
+      ask('getAlbumList2', { type: 'frequent', size: 40 }),
+      ask('getAlbumList2', { type: 'recent', size: 10 }),
+    ]);
+    const often = oftenR.albumList2?.album || [], recent = recentR.albumList2?.album || [];
+
+    // Songs you know: liked ones, plus played ones from your top albums
+    const known = new Map((likedR.starred2?.song || []).map((s) => [s.id, s]));
+    const ids = [...new Set([...often.slice(0, 12), ...recent.slice(0, 4)].map((a) => a.id))];
+    for (let i = 0; i < ids.length; i += 4) {   // a few at a time, to go easy on the server
+      const got = await Promise.all(ids.slice(i, i + 4).map((id) => ask('getAlbum', { id }).catch(() => null)));
+      for (const s of got.flatMap((r) => r?.album?.song || [])) if (s.playCount > 0) known.set(s.id, s);
+    }
+
+    // Which genres do you play most?
+    const score = {};
+    const add = (genre, n) => { if (genre) score[genre] = (score[genre] || 0) + n; };
+    const love = (s) => (s.starred ? 3 : 0) + Math.min(s.playCount || 0, 10) / 2;
+    known.forEach((s) => add(s.genre, love(s)));
+    often.forEach((a) => add(a.genre, Math.min(a.playCount || 0, 20) / 5));
+    const genres = Object.keys(score).sort((a, b) => score[b] - score[a]).slice(0, MIXES * 2);
+
+    const used = new Set();
+    const monthAgo = Date.now() - 30 * 864e5;
+    async function mix(genre) {
+      const picked = [], perArtist = {};
+      const take = (songs, limit, max) => {
+        for (const s of songs) {
+          if (picked.length >= limit) break;
+          if (used.has(s.id) || picked.includes(s) || (perArtist[s.artist] || 0) >= max) continue;
+          if (picked.some((x) => x.id === s.id)) continue;
+          perArtist[s.artist] = (perArtist[s.artist] || 0) + 1;
+          picked.push(s);
+        }
+      };
+      const mine = [...known.values()].filter((s) => !genre || s.genre === genre)
+        .map((s) => [s, love(s) + Math.random() * 6]).sort((a, b) => b[1] - a[1]).map(([s]) => s);
+      const r = await ask('getRandomSongs', { size: 150, ...(genre ? { genre } : {}) });
+      const random = r.randomSongs?.song || [];
+      const rested = random.filter((s) => !s.played || Date.parse(s.played) < monthAgo);
+      take(mine, MIX_SONGS / 2, 5);
+      take(rested, MIX_SONGS, 6);
+      take([...mine, ...random], MIX_SONGS, 12);   // small genre: fill up with whatever fits
+      return picked;
+    }
+    // Shuffle, but avoid the same artist twice in a row
+    function spread(songs) {
+      const left = shuffled(songs), out = [];
+      while (left.length) {
+        const count = {};
+        left.forEach((s) => (count[s.artist] = (count[s.artist] || 0) + 1));
+        const last = out[out.length - 1]?.artist;
+        // An artist with half the remaining songs has to go now, or they'd bunch up at the end
+        let i = left.findIndex((s) => s.artist !== last && count[s.artist] * 2 >= left.length);
+        if (i < 0) i = left.findIndex((s) => s.artist !== last);
+        out.push(...left.splice(Math.max(0, i), 1));
+      }
+      return out;
+    }
+
+    const list = [];
+    for (const genre of [...genres, null]) {   // null = a bit of everything
+      if (list.length >= MIXES) break;
+      const songs = await mix(genre).catch(() => []);
+      if (songs.length < (genre ? 15 : 1)) continue;
+      songs.forEach((s) => used.add(s.id));
+      const tally = {};
+      songs.forEach((s, i) => { if (s.artist) tally[s.artist] = (tally[s.artist] || 0) + 1 + (i < 5 ? 1 : 0); });
+      const top = Object.keys(tally).sort((a, b) => tally[b] - tally[a]).slice(0, 3);
+      const face = songs.find((s) => s.artist === top[0] && s.coverArt) || songs.find((s) => s.coverArt);
+      list.push({ name: `Daily Mix ${list.length + 1}`, sub: `${genre || 'A bit of everything'} · ${top.join(', ')}`,
+        cover: face?.coverArt, songs: spread(songs).map(slim) });
+    }
+    if (!list.length) throw new Error('nothing to mix');
+    return list;
+  }
+
   // ---------- Pages ----------
   function coverTile(name, sub, coverId, onTap) {
     const t = el('tile album');
@@ -542,6 +645,15 @@
 
     const home = el(''), results = el('');
     const tiles = (lists.playlists?.playlist || []).map((p) => coverTile(p.name, count(p.songCount || 0), p.coverArt || p.id, () => render(() => playlistPage(p.id))));
+    // Mixes load on their own, so they never hold up the rest of the page
+    const daily = el('');
+    daily.append(el('row-title', 'Daily mixes', 'h2'), el('m-sub m-making', "Making today's mixes…"));
+    home.appendChild(daily);
+    getMixes().then((list) => {
+      if (!list.length) { daily.remove(); return; }
+      daily.replaceChildren(group('Daily mixes', list.map((m) =>
+        coverTile(m.name, m.sub, m.cover, () => render(async () => listPage(m.name, m.sub, m.cover, m.songs))))));
+    });
     const hearts = liked.starred2?.song || [];
     if (hearts.length) tiles.unshift(coverTile('Liked songs', count(hearts.length), null, () => render(async () => listPage('Liked songs', count(hearts.length), null, hearts))));
     if (tiles.length) home.appendChild(group('Playlists', tiles));
