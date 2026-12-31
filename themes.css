@@ -1,0 +1,74 @@
+/* ---- Themes ----
+ * Each block is one color theme for the whole player (Emby and Music).
+ * To change a theme, edit its colors here. To add one, copy a block, give it a new
+ * name, and add that name to the THEMES list at the top of themes.js.
+ */
+
+/* Midnight: the original look */
+:root, [data-theme="midnight"] {
+  --bg: #0f1115;            /* page background */
+  --panel: #1a1d24;         /* buttons, boxes, bottom music bar */
+  --raised: #30343e;        /* selected button, empty cover art */
+  --line: #2a2e37;          /* thin borders */
+  --text: #f2f3f5;
+  --muted: #9aa0ab;         /* smaller, quieter text */
+  --accent: #f2f3f5;        /* progress bars, main button */
+  --accent-text: #0f1115;   /* text on top of the accent color */
+  --ready: #7fcf9b;         /* "Ready" mark on downloaded songs */
+  --error: #f5b041;
+  color-scheme: dark;
+}
+
+/* Tesla dark: neutral greys, like the car's own media player at night */
+[data-theme="tesla-dark"] {
+  --bg: #222222; --panel: #303030; --raised: #484848; --line: #444444;
+  --text: #f4f4f4; --muted: #ababab;
+  --accent: #f4f4f4; --accent-text: #222222; --ready: #8fd0a5;
+}
+
+/* Tesla light: the daytime version */
+[data-theme="tesla-light"] {
+  --bg: #e9e9e9; --panel: #f8f8f8; --raised: #d6d6d6; --line: #cbcbcb;
+  --text: #1c1c1c; --muted: #5e5e5e;
+  --accent: #2b2b2b; --accent-text: #ffffff; --ready: #22703f; --error: #8a5200;
+  color-scheme: light;
+}
+
+/* Black */
+[data-theme="black"] {
+  --bg: #000000; --panel: #161616; --raised: #303030; --line: #2c2c2c;
+  --text: #ffffff; --muted: #a0a0a0;
+  --accent: #ffffff; --accent-text: #000000;
+}
+
+/* Slate: cool blue-grey */
+[data-theme="slate"] {
+  --bg: #1d252e; --panel: #2a3541; --raised: #42515f; --line: #3b4956;
+  --text: #eef3f7; --muted: #a3b1be;
+  --accent: #b9d3e8; --accent-text: #17202a;
+}
+
+/* Green: dark grey with green highlights */
+[data-theme="green"] {
+  --bg: #171a18; --panel: #232825; --raised: #3a433d; --line: #353d38;
+  --text: #f0f4f1; --muted: #9fada4;
+  --accent: #6fcf8e; --accent-text: #0e1a12; --ready: #6fcf8e;
+}
+
+/* The video player always sits on black, so it keeps a light progress bar */
+#player { --accent: #f2f3f5; --muted: #b4b8c0; }
+
+/* ---- Theme picker ---- */
+.theme-panel { position: fixed; right: 28px; top: 96px; z-index: 60; width: 460px; max-width: calc(100vw - 56px);
+  padding: 20px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+.theme-head { display: flex; align-items: center; justify-content: space-between; font-size: 24px; font-weight: 700; margin-bottom: 14px; }
+.theme-head .btn { background: var(--raised); }
+.theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* Each choice carries its own data-theme, so it previews its own colors */
+.theme-choice { font: inherit; font-size: 20px; text-align: left; min-height: 92px; padding: 14px 16px; cursor: pointer;
+  background: var(--bg); color: var(--text); border: 3px solid var(--line); border-radius: 14px; }
+.theme-choice.on { border-color: var(--accent); }
+.theme-dots { display: flex; gap: 6px; margin-top: 10px; }
+.theme-dots i { width: 38px; height: 16px; border-radius: 8px; background: var(--panel); }
+.theme-dots i:nth-child(2) { background: var(--raised); }
+.theme-dots i:nth-child(3) { background: var(--accent); }
